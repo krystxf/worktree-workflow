@@ -82,9 +82,21 @@ worktree and cause a nonzero exit status; other worktrees are still checked.
 
 ### Prerequisites
 
-- [Go](https://go.dev/dl/) 1.21+
+- [Go](https://go.dev/dl/) 1.26+
 - git
 - rsync (pre-installed on macOS/Linux)
+
+### devenv (optional)
+
+[devenv](https://devenv.sh) provides all tools at pinned versions: Go, golangci-lint,
+gofumpt, make, rsync, and goreleaser.
+
+```bash
+devenv shell   # enter the dev shell
+devenv test    # run the CI checks: format, vet, lint, unit tests, e2e tests
+```
+
+With [direnv](https://direnv.net), run `direnv allow` once to load the shell on `cd`.
 
 ### Build
 
