@@ -228,7 +228,8 @@ func ValidateWorktreeDir(path string) error {
 	if err != nil {
 		return fmt.Errorf("cannot open worktree %q: not a valid git worktree", path)
 	}
-	rootInfo, err := os.Stat(strings.TrimSpace(string(out)))
+	// Strip only Git's line terminator; whitespace can be part of the path.
+	rootInfo, err := os.Stat(strings.TrimSuffix(string(out), "\n"))
 	if err != nil || !os.SameFile(info, rootInfo) {
 		return fmt.Errorf("cannot open worktree %q: not a git worktree root", path)
 	}

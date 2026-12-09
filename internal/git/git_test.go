@@ -1,6 +1,10 @@
 package git
 
-import "testing"
+import (
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
 
 func TestParseWorktreeList(t *testing.T) {
 	input := []byte("worktree /home/user/repo\nHEAD abc123\nbranch refs/heads/main\n\nworktree /home/user/repo--worktrees/repo--feature\nHEAD def456\nbranch refs/heads/feature\n\n")
@@ -116,5 +120,15 @@ func TestFilterExcludedEmpty(t *testing.T) {
 	result := filterExcluded([]byte{}, []string{"foo"})
 	if len(result) != 0 {
 		t.Errorf("expected empty result, got %q", result)
+	}
+}
+
+func TestValidateWorktreeDirKeepsTrailingSpace(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "repo ")
+	if out, err := exec.Command("git", "init", dir).CombinedOutput(); err != nil {
+		t.Fatalf("init: %s", out)
+	}
+	if err := ValidateWorktreeDir(dir); err != nil {
+		t.Fatalf("expected valid worktree root: %v", err)
 	}
 }
