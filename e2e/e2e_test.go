@@ -36,13 +36,40 @@ func TestMain(m *testing.M) {
 	}
 	wtwBin = abs
 
+	home := isolateHome()
 	code := m.Run()
+	_ = os.RemoveAll(home)
 	if code == 0 {
 		fmt.Printf("\n%s%s✓ All e2e tests passed%s\n", colorBold, colorGreen, colorReset)
 	} else {
 		fmt.Printf("\n%s%s✗ E2E tests failed%s\n", colorBold, colorRed, colorReset)
 	}
 	os.Exit(code)
+}
+
+// isolateHome points HOME at a temporary directory, so tests never overwrite the
+// developer's global wtw config or depend on their git config.
+func isolateHome() string {
+	home, err := os.MkdirTemp("", "wtw-e2e-home-")
+	if err != nil {
+		panic(err)
+	}
+	gitconfig := "[user]\n\temail = test@test.com\n\tname = Test\n[init]\n\tdefaultBranch = main\n"
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(gitconfig), 0o644); err != nil {
+		panic(err)
+	}
+	for key, value := range map[string]string{
+		"HOME":            home,
+		"XDG_CONFIG_HOME": filepath.Join(home, ".config"),
+	} {
+		if err := os.Setenv(key, value); err != nil {
+			panic(err)
+		}
+	}
+	if err := os.Unsetenv("GIT_CONFIG_GLOBAL"); err != nil {
+		panic(err)
+	}
+	return home
 }
 
 func wtw(t *testing.T, dir string, args ...string) (string, error) {
