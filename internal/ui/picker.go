@@ -330,12 +330,19 @@ func (m PickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case needsForceMsg:
+		if m.quitting {
+			return m, tea.Quit
+		}
 		m.state = stateConfirmForce
 		m.forceItem = &msg.item
 		return m, nil
 
 	case actionDoneMsg:
 		m.results = append(m.results, pickerResult{text: msg.result, err: msg.err})
+		if m.quitting {
+			// ctrl+c during a batch: do not start the next removal.
+			return m, tea.Quit
+		}
 		return m.next(1)
 	}
 

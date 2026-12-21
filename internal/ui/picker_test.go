@@ -232,3 +232,18 @@ func TestPickerNoConfirmWhenMarksAreVisible(t *testing.T) {
 		t.Fatalf("state = %v, calls = %v; want loading, [a]", m.state, calls)
 	}
 }
+
+func TestPickerCtrlCStopsBatch(t *testing.T) {
+	var calls []string
+	m := newTestPicker(t, &calls)
+	m = update(t, m, keyDown, keySpace, keyDown, keySpace, keyEnter)
+
+	// ctrl+c while a is in flight: a finishes, b must not start.
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlC}, done("a"))
+	if strings.Join(calls, ",") != "a" {
+		t.Fatalf("calls = %v, want [a]", calls)
+	}
+	if got := ansi.Strip(m.ResultMessage()); got != "\n  ✓ Removed worktree 'a'\n" {
+		t.Errorf("ResultMessage = %q", got)
+	}
+}
