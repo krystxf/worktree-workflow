@@ -70,6 +70,8 @@ Create `.worktree-workflow.json` in your project root:
 If a worktree has modified or untracked files, wtw asks before it force removes it.
 When you remove several worktrees, `n` skips that worktree and `esc` stops and skips the rest.
 
+Marks stay when you filter. If the filter hides a marked worktree, `enter` lists all marked worktrees and asks before it removes them.
+
 ## Examples
 
 See the [`examples/`](examples/) directory:

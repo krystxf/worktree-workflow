@@ -189,3 +189,46 @@ func TestPickerSpaceIgnoredWithoutMultiSelect(t *testing.T) {
 		t.Errorf("space marked items in single-select picker: %v", m.marked)
 	}
 }
+
+func TestPickerConfirmsWhenFilterHidesMarks(t *testing.T) {
+	var calls []string
+	m := newTestPicker(t, &calls)
+
+	// Mark a, then filter to "c": a is marked but not on screen.
+	m = update(t, m, keyDown, keySpace)
+	m.list.SetFilterText("c")
+	m = update(t, m, keyEnter)
+	if m.state != stateConfirmBatch {
+		t.Fatalf("state = %v, want batch confirm", m.state)
+	}
+	if len(calls) != 0 {
+		t.Fatalf("enter ran the action before the confirm: %v", calls)
+	}
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "● a") || !strings.Contains(view, "Remove this worktree?") {
+		t.Errorf("confirm does not list the marked worktrees:\n%s", view)
+	}
+
+	// n goes back to the list and keeps the marks.
+	m = update(t, m, keyN)
+	if m.state != stateBrowsing || m.batch || !m.marked["/wt/a"] || len(calls) != 0 {
+		t.Fatalf("n did not return to the list: state=%v batch=%v marked=%v calls=%v", m.state, m.batch, m.marked, calls)
+	}
+
+	// y runs the batch.
+	m = update(t, m, keyEnter, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	if strings.Join(calls, ",") != "a" {
+		t.Fatalf("calls = %v, want [a]", calls)
+	}
+	_ = m
+}
+
+func TestPickerNoConfirmWhenMarksAreVisible(t *testing.T) {
+	var calls []string
+	m := newTestPicker(t, &calls)
+	m = update(t, m, keyDown, keySpace)
+	m.list.SetFilterText("a")
+	m = update(t, m, keyEnter)
+	if m.state != stateLoading || strings.Join(calls, ",") != "a" {
+		t.Fatalf("state = %v, calls = %v; want loading, [a]", m.state, calls)
+	}
+}

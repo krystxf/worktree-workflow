@@ -39,6 +39,12 @@ Without a branch, wtw opens a picker:
 			return fmt.Errorf("not a git repository")
 		}
 
+		// Run git from the main worktree: the current directory may be a
+		// worktree that this command removes.
+		if err := os.Chdir(root); err != nil {
+			return err
+		}
+
 		globalForce, _ := cmd.Root().PersistentFlags().GetBool("force")
 
 		globalCfg, err := config.LoadGlobal()

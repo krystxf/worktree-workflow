@@ -139,6 +139,7 @@ type pickerState int
 const (
 	stateBrowsing pickerState = iota
 	stateConfirmForce
+	stateConfirmBatch
 	stateLoading
 )
 
@@ -278,6 +279,23 @@ func (m PickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+		// Batch confirm prompt
+		if m.state == stateConfirmBatch {
+			switch msg.String() {
+			case "y", "Y":
+				return m.runNext()
+			case "n", "N", "esc", "q":
+				m.state = stateBrowsing
+				m.queue = nil
+				m.batch = false
+				return m, nil
+			case "ctrl+c":
+				m.quitting = true
+				return m, tea.Quit
+			}
+			return m, nil
+		}
+
 		if m.list.FilterState() == list.Filtering {
 			break
 		}
@@ -291,6 +309,13 @@ func (m PickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.queue = items
 				m.batch = true
 				m.batchSize = len(items)
+				// The filter hides some marked worktrees: show the full
+				// list and ask first, so that enter never removes a
+				// worktree that is not on screen.
+				if m.hasHiddenMarks() {
+					m.state = stateConfirmBatch
+					return m, nil
+				}
 				return m.runNext()
 			}
 			if item, ok := m.list.SelectedItem().(worktreeItem); ok && !item.disabled {
@@ -384,6 +409,17 @@ func (m PickerModel) markedItems() []worktreeItem {
 	return items
 }
 
+// hasHiddenMarks reports if the filter hides a marked worktree.
+func (m PickerModel) hasHiddenMarks() bool {
+	visible := 0
+	for _, li := range m.list.VisibleItems() {
+		if wi, ok := li.(worktreeItem); ok && !wi.disabled && m.marked[wi.path] {
+			visible++
+		}
+	}
+	return visible < len(m.markedItems())
+}
+
 // progress returns " (2/5)" while a batch runs, or "" for a single item.
 func (m PickerModel) progress() string {
 	if !m.batch {
@@ -412,6 +448,21 @@ func (m PickerModel) View() string {
 		if m.batch {
 			fmt.Fprintf(&b, "  %s\n\n", dimStyle.Render("n skips this worktree · esc stops and skips the rest"))
 		}
+		return b.String()
+	}
+	if m.state == stateConfirmBatch {
+		var b strings.Builder
+		question := "Remove this worktree?"
+		if len(m.queue) > 1 {
+			question = fmt.Sprintf("Remove these %d worktrees?", len(m.queue))
+		}
+		fmt.Fprintf(&b, "\n  %s The filter hides marked worktrees. All marked worktrees:\n\n", warnStyle.Render("!"))
+		for _, item := range m.queue {
+			fmt.Fprintf(&b, "    %s %s\n", markedStyle.Render("●"), item.branch)
+		}
+		fmt.Fprintf(&b, "\n  %s %s\n\n",
+			promptStyle.Render(question),
+			dimStyle.Render("[y/N]"))
 		return b.String()
 	}
 	return docStyle.Render(m.list.View())
