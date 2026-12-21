@@ -4,6 +4,7 @@ package tty
 
 import (
 	"os"
+	"os/signal"
 	"strings"
 	"time"
 
@@ -17,6 +18,10 @@ import (
 // It runs only when termenv sent the query: stdout is a terminal, the process
 // is in the foreground, and TERM is not screen, tmux or dumb.
 func DiscardLateColorReply() {
+	// termenv sends no query when CI is set.
+	if os.Getenv("CI") != "" {
+		return
+	}
 	term := os.Getenv("TERM")
 	if strings.HasPrefix(term, "screen") || strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "dumb") {
 		return
@@ -42,6 +47,28 @@ func DiscardLateColorReply() {
 	}
 	defer unix.IoctlSetTermios(fd, ioctlSetTermios, saved) //nolint:errcheck
 
+	// A signal ends the process without running the defer above.
+	// Restore the terminal first, so that it does not stay without echo.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, unix.SIGINT, unix.SIGTERM, unix.SIGHUP)
+	stop := make(chan struct{})
+	defer func() {
+		signal.Stop(signals)
+		close(stop)
+	}()
+	go func() {
+		select {
+		case sig := <-signals:
+			_ = unix.IoctlSetTermios(fd, ioctlSetTermios, saved)
+			code := 1
+			if n, ok := sig.(unix.Signal); ok {
+				code = 128 + int(n)
+			}
+			os.Exit(code)
+		case <-stop:
+		}
+	}()
+
 	if _, err := os.Stdout.WriteString(fenceQuery); err != nil {
 		return
 	}
@@ -57,7 +84,7 @@ func DiscardLateColorReply() {
 		if err != nil || n == 0 {
 			return
 		}
-		f.add(buf[:n])
+		f.add(time.Now(), buf[:n])
 	}
 }
 

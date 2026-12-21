@@ -52,10 +52,11 @@ func TestParseReplies(t *testing.T) {
 }
 
 func TestFenceSplitReads(t *testing.T) {
-	f := newFence(time.Now(), false)
+	now := time.Now()
+	f := newFence(now, false)
 	input := bgReply + cursorReply + fgReply
 	for i := range len(input) {
-		f.add([]byte{input[i]})
+		f.add(now, []byte{input[i]})
 	}
 	if !f.done() {
 		t.Errorf("fence not done after byte-by-byte replies")
@@ -68,40 +69,53 @@ func TestFenceSplitReads(t *testing.T) {
 func TestFenceInOrderTerminal(t *testing.T) {
 	start := time.Now()
 	f := newFence(start, false)
-	f.add([]byte(fgReply))
+	f.add(start, []byte(fgReply))
 	if f.done() {
 		t.Fatalf("fence done before the cursor reply")
 	}
-	f.add([]byte(cursorReply))
+	f.add(start, []byte(cursorReply))
 	if !f.done() {
 		t.Errorf("fence not done after both replies")
 	}
-	if got := f.deadline(); !got.Equal(start.Add(graceTimeout)) {
-		t.Errorf("deadline = %v, want grace timeout", got.Sub(start))
-	}
 }
 
-func TestFenceWaitsLongerForLateTerminal(t *testing.T) {
+func TestFenceDeadline(t *testing.T) {
 	start := time.Now()
 
-	// No OSC support: only the cursor reply comes, so the short timeout applies.
+	// Nothing arrived yet (slow connection): wait the long timeout.
 	f := newFence(start, false)
-	f.add([]byte(cursorReply))
+	if got := f.deadline(); !got.Equal(start.Add(lateTimeout)) {
+		t.Errorf("deadline before any reply = %v, want late timeout", got.Sub(start))
+	}
+
+	// No OSC support: only the cursor reply comes, so the grace period
+	// starts when it arrives.
+	cursorAt := start.Add(300 * time.Millisecond)
+	f.add(cursorAt, []byte(cursorReply))
 	if f.done() {
 		t.Fatalf("fence done without the foreground reply")
 	}
-	if got := f.deadline(); !got.Equal(start.Add(graceTimeout)) {
-		t.Errorf("deadline = %v, want grace timeout", got.Sub(start))
+	if got := f.deadline(); !got.Equal(cursorAt.Add(graceTimeout)) {
+		t.Errorf("deadline after cursor reply = %v, want cursor + grace", got.Sub(start))
 	}
 
 	// A late background reply shows that the foreground reply is still coming.
-	f.add([]byte(bgReply))
+	f.add(cursorAt, []byte(bgReply))
 	if got := f.deadline(); !got.Equal(start.Add(lateTimeout)) {
 		t.Errorf("deadline = %v, want late timeout", got.Sub(start))
 	}
 
+	// The grace period never extends the total wait.
+	f = newFence(start, false)
+	f.add(start.Add(lateTimeout-time.Millisecond), []byte(cursorReply))
+	if got := f.deadline(); !got.Equal(start.Add(lateTimeout)) {
+		t.Errorf("deadline = %v, want late timeout cap", got.Sub(start))
+	}
+
 	// VS Code is known to answer late.
-	if got := newFence(start, true).deadline(); !got.Equal(start.Add(lateTimeout)) {
+	f = newFence(start, true)
+	f.add(start, []byte(cursorReply))
+	if got := f.deadline(); !got.Equal(start.Add(lateTimeout)) {
 		t.Errorf("known late terminal deadline = %v, want late timeout", got.Sub(start))
 	}
 }

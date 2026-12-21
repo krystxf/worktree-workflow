@@ -24,13 +24,15 @@ const (
 	// after any late OSC 11 reply.
 	fenceQuery = "\x1b]10;?\x1b\\" + "\x1b[6n"
 
-	// graceTimeout is how long to wait for the OSC 10 reply when nothing shows
-	// that the terminal answers late. Terminals without OSC support never send
-	// it, so this keeps their start-up delay short.
+	// graceTimeout is how long to wait for the OSC 10 reply after the cursor
+	// reply came without it. Terminals without OSC support never send it,
+	// so this keeps their start-up delay short.
 	graceTimeout = 100 * time.Millisecond
 
-	// lateTimeout is how long to wait for the OSC 10 reply when the terminal
-	// is known to answer late.
+	// lateTimeout is how long to wait for the replies in total. It applies
+	// until the cursor reply arrives, so that a slow connection does not
+	// deliver the replies after the wait ended, and after that when the
+	// terminal is known to answer late.
 	lateTimeout = time.Second
 )
 
@@ -131,6 +133,7 @@ type fence struct {
 	late       bool // the terminal answers OSC queries late
 	foreground bool
 	cursor     bool
+	cursorAt   time.Time // when the cursor reply arrived
 	buf        []byte
 }
 
@@ -138,8 +141,8 @@ func newFence(start time.Time, knownLate bool) *fence {
 	return &fence{start: start, late: knownLate}
 }
 
-// add parses data that the terminal sent.
-func (f *fence) add(data []byte) {
+// add parses data that the terminal sent at the time now.
+func (f *fence) add(now time.Time, data []byte) {
 	var kinds []replyKind
 	kinds, f.buf = parseReplies(append(f.buf, data...))
 	for _, kind := range kinds {
@@ -150,6 +153,9 @@ func (f *fence) add(data []byte) {
 			// Only a late reply to termenv's query gets here.
 			f.late = true
 		case replyCursor:
+			if !f.cursor {
+				f.cursorAt = now
+			}
 			f.cursor = true
 		}
 	}
@@ -162,8 +168,14 @@ func (f *fence) done() bool {
 
 // deadline is when to stop waiting for the fence replies.
 func (f *fence) deadline() time.Time {
-	if f.late {
-		return f.start.Add(lateTimeout)
+	limit := f.start.Add(lateTimeout)
+	if f.late || !f.cursor {
+		return limit
 	}
-	return f.start.Add(graceTimeout)
+	// The cursor reply came without the foreground reply: the terminal
+	// probably has no OSC support.
+	if grace := f.cursorAt.Add(graceTimeout); grace.Before(limit) {
+		return grace
+	}
+	return limit
 }
