@@ -20,7 +20,12 @@ var rmCmd = &cobra.Command{
 	Use:     "rm [branch]",
 	Aliases: []string{"remove"},
 	Short:   "Remove a worktree, prune, and clean up",
-	Args:    cobra.MaximumNArgs(1),
+	Long: `Remove a worktree, prune, and clean up.
+
+Without a branch, wtw opens a picker:
+  space  mark or unmark a worktree
+  enter  remove the marked worktrees, or the highlighted one if none is marked`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		clean, _ := cmd.Flags().GetBool("clean")
 		if clean {
@@ -32,6 +37,12 @@ var rmCmd = &cobra.Command{
 		root, err := git.MainRoot()
 		if err != nil {
 			return fmt.Errorf("not a git repository")
+		}
+
+		// Run git from the main worktree: the current directory may be a
+		// worktree that this command removes.
+		if err := os.Chdir(root); err != nil {
+			return err
 		}
 
 		globalForce, _ := cmd.Root().PersistentFlags().GetBool("force")
@@ -59,7 +70,7 @@ var rmCmd = &cobra.Command{
 			return nil
 		}
 
-		model := ui.NewPickerModel("Remove worktree", worktrees, ui.RemoveWorktreeAction(globalForce), root, root, "Removing")
+		model := ui.NewPickerModel("Remove worktree", worktrees, ui.RemoveWorktreeAction(globalForce), root, root, "Removing").WithMultiSelect()
 		p := tea.NewProgram(model, tea.WithAltScreen())
 
 		finalModel, err := p.Run()

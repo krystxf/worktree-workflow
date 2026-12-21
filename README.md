@@ -54,6 +54,24 @@ Create `.worktree-workflow.json` in your project root:
 | `sync_excludes`   | `[]`    | Patterns to exclude from sync                            |
 | `post_copy_hooks` | `[]`    | Shell commands to run in the new worktree after creation |
 
+## Removing worktrees
+
+`wtw rm <branch>` removes one worktree directly.
+
+`wtw rm` without a branch opens a picker:
+
+| Key     | Action                                                                     |
+| ------- | -------------------------------------------------------------------------- |
+| `space` | Mark or unmark a worktree                                                  |
+| `enter` | Remove the marked worktrees, or the highlighted worktree if none is marked |
+| `/`     | Filter worktrees                                                           |
+| `q`     | Quit                                                                       |
+
+If a worktree has modified or untracked files, wtw asks before it force removes it.
+When you remove several worktrees, `n` skips that worktree and `esc` stops and skips the rest.
+
+Marks stay when you filter. If the filter hides a marked worktree, `enter` lists all marked worktrees and asks before it removes them.
+
 ## Examples
 
 See the [`examples/`](examples/) directory:
@@ -107,6 +125,9 @@ This produces a `wtw` binary in the current directory.
 
 # Remove a worktree
 ./wtw rm feature-branch
+
+# Remove worktrees interactively (space to mark several)
+./wtw rm
 ```
 
 ### Make targets

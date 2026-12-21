@@ -10,6 +10,7 @@ Feature roadmap for the `wtw` CLI tool.
 - [x] Global config (`~/.config/worktree-workflow/config.json`) — editor, auto-open, naming
 - [x] Per-project config (`.worktree-workflow.json`) — sync_ignored, excludes, post-copy hooks
 - [x] Sync gitignored files via hard links (rsync)
+- [x] `wtw rm` multi-select — mark worktrees with space, remove them with enter
 - [x] Post-copy hooks (e.g. `yarn install`)
 - [x] golangci-lint + gofumpt setup
 
