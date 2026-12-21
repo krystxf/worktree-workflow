@@ -194,6 +194,7 @@ func NewPickerModel(title string, worktrees []gitpkg.Worktree, action PickerActi
 	delegate := worktreeDelegate{DefaultDelegate: list.NewDefaultDelegate(), marked: marked}
 	l := list.New(items, delegate, 0, 0)
 	l.Title = title
+	l.Filter = normalizedSubstringFilter
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(true)
 
