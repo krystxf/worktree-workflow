@@ -1,6 +1,6 @@
 {
   "editor": "cursor",
   "sync_ignored": true,
-  "sync_excludes": [],
+  "sync_excludes": [".devenv", ".direnv"],
   "post_copy_hooks": ["go install"]
 }
