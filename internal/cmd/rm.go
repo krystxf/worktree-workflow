@@ -20,7 +20,12 @@ var rmCmd = &cobra.Command{
 	Use:     "rm [branch]",
 	Aliases: []string{"remove"},
 	Short:   "Remove a worktree, prune, and clean up",
-	Args:    cobra.MaximumNArgs(1),
+	Long: `Remove a worktree, prune, and clean up.
+
+Without a branch, wtw opens a picker:
+  space  mark or unmark a worktree
+  enter  remove the marked worktrees, or the highlighted one if none is marked`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		clean, _ := cmd.Flags().GetBool("clean")
 		if clean {
@@ -59,7 +64,7 @@ var rmCmd = &cobra.Command{
 			return nil
 		}
 
-		model := ui.NewPickerModel("Remove worktree", worktrees, ui.RemoveWorktreeAction(globalForce), root, root, "Removing")
+		model := ui.NewPickerModel("Remove worktree", worktrees, ui.RemoveWorktreeAction(globalForce), root, root, "Removing").WithMultiSelect()
 		p := tea.NewProgram(model, tea.WithAltScreen())
 
 		finalModel, err := p.Run()
